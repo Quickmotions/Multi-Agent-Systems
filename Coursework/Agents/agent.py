@@ -13,7 +13,7 @@ class Agent:
         self.break_power: float = 20
         self.route: list[int] = []
         self.position = starting_pos # last interacted Node
-        self.padding: float = 2
+        self.padding: float = size
         self.distance_along_route: int = 0
         self.has_reached_destination = False
         self.has_entered_simulation = False

@@ -23,7 +23,7 @@ class NetworkVisualiser:
 
         self.animation = None
 
-        self.vehicle_spacing = 0.25  # Visual separation between vehicles
+        self.vehicle_spacing = 0  # Visual separation between vehicles
         self.vehicle_size = 65       # Marker size
 
     # --------------------------------------------------

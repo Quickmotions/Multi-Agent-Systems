@@ -65,8 +65,8 @@ if __name__ == "__main__":
     # mas.add_node()
     # mas.add_node()
 
-    mas.add_route(node_id=0, destination=1, length=400, direction=180)
-    mas.add_route(node_id=1, destination=0, length=400, direction=180+180)
+    mas.add_route(node_id=0, destination=1, length=500, direction=180)
+    mas.add_route(node_id=1, destination=0, length=500, direction=180+180)
    
     # mas.add_route(node_id=0, destination=2, length=200, direction=90)
     # mas.add_route(node_id=2, destination=0, length=200, direction=90+180)
@@ -99,35 +99,37 @@ if __name__ == "__main__":
 
     car_amount = 50
 
-    # for x in range(car_amount):
-    #     destinations = [1]
-    #     starting_pos = random.choice(destinations)
-    #     car = Car(id=len(vehicles), speed=random.randrange(20,40,4), velocity=random.randint(3,5), size=random.randint(3,6), starting_pos=starting_pos)
-    #     destinations.remove(starting_pos)
-    #     dest = random.choice([0])
-    #     car.set_destination(dest, mas)
-    #     vehicles.append(car)
+    for x in range(car_amount):
+        destinations = [1]
+        starting_pos = random.choice(destinations)
+        car = Car(id=len(vehicles), speed=random.randrange(20,40,4), velocity=random.randint(3,5), size=random.randint(3,6), starting_pos=starting_pos)
+        destinations.remove(starting_pos)
+        dest = random.choice([0])
+        car.set_destination(dest, mas)
+        vehicles.append(car)
 
-    # visualiser = NetworkVisualiser()
-    # visualiser.animate(mas, vehicles, interval=500)
 
-    car = Car(id=0, speed=40, velocity=2, size=4, starting_pos=0)
-    car.set_destination(1, mas)
-    vehicles.append(car)
-    car1 = Car(id=1, speed=40, velocity=5, size=4, starting_pos=0)
-    car1.set_destination(1, mas)
-    vehicles.append(car1)
-    car2 = Car(id=2, speed=40, velocity=8, size=4, starting_pos=0)
-    car2.set_destination(1, mas)
-    vehicles.append(car2)
 
-    while True:
-        mas.update(vehicles, log=True)
-        # print(vehicles[0].info())
-        input("")
+    # car = Car(id=0, speed=40, velocity=2, size=4, starting_pos=0)
+    # car.set_destination(1, mas)
+    # vehicles.append(car)
+    # car1 = Car(id=1, speed=40, velocity=5, size=4, starting_pos=0)
+    # car1.set_destination(1, mas)
+    # vehicles.append(car1)
+    # car2 = Car(id=2, speed=40, velocity=8, size=4, starting_pos=0)
+    # car2.set_destination(1, mas)
+    # vehicles.append(car2)
 
-        for agent in vehicles:
-            if agent.has_reached_destination:
-                vehicles.remove(agent)
+    visualiser = NetworkVisualiser()
+    visualiser.animate(mas, vehicles, interval=500)
+
+    # while True:
+    #     mas.update(vehicles, log=True)
+    #     # print(vehicles[0].info())
+    #     input("")
+
+    #     for agent in vehicles:
+    #         if agent.has_reached_destination:
+    #             vehicles.remove(agent)
 
 
