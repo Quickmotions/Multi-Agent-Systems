@@ -42,7 +42,6 @@ class Intersection:
         
         for route in self.routes:
             if route.destination_id == route_id:
-                print(f"DEBUG: Added vehicle {vehicle.id} onto Node {self.id} Route {route.id} towards Node {route.destination_id}")
                 route.add_vehicle(vehicle)
                 return
         else:
@@ -51,19 +50,46 @@ class Intersection:
     def remove_vehicle_from_route(self, route_id, vehicle):
         for route in self.routes:
             if route.destination_id == route_id:
-                print(f"DEBUG: Removed vehicle {vehicle.id} from Node {self.id} Route {route.id} towards Node {route.destination_id}")
                 route.remove_vehicle(vehicle)
                 return
         else:
             raise ValueError(f"REMOVE VEHICLE ERROR: Unable to find route {route_id} on node {self.id} for vehicle {vehicle.id}")
 
 
-    def get_next_space_on_route(self, route_id) -> int:
+    def get_next_obstruction_on_route(self, route_id, vehicle_requested_id) -> int:
+        """returns next obstruction position ahead of vehicle on route_id and current speed of the obstruction"""
         for route in self.routes:
             if route.destination_id == route_id:
-                if len(route.vehicles) == 0:
-                    return 0
-                vehicle = route.vehicles[-1]
-                return vehicle.distance_along_route + vehicle.size
+
+                vehicle_in_front = None
+                for vehicle in route.vehicles:
+                    if vehicle.id == vehicle_requested_id:
+                        break # dont check vehicles behind requester
+                    vehicle_in_front = vehicle
+                
+                if vehicle_in_front:
+                    return vehicle_in_front.distance_along_route - vehicle_in_front.size
+                return route.length # no vehicle ahead
         else:
             raise ValueError(f"GET ROUTE SPACE ERROR: : Unable to find route {route_id} on node {self.id}")
+
+    def can_enter_route(self, route_id, vehicle) -> bool:
+        """
+        Checks whether a vehicle has sufficient space to enter a route.
+        """
+        for route in self.routes:
+            if route.destination_id == route_id:
+                break
+        else:
+            raise ValueError(f"ENTER ROUTE ERROR: Unable to find route {route_id} on node {self.id} for vehicle {vehicle.id}")
+
+        # Empty route
+        if not route.vehicles:
+            return True
+
+        next_vehicle_location = self.get_next_obstruction_on_route(
+            route_id, vehicle.id)
+
+        required_space = vehicle.size + vehicle.padding
+
+        return next_vehicle_location >= required_space

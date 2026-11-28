@@ -1,126 +1,385 @@
-from collections import deque
-import math
-import tempfile
-import webbrowser
-from pathlib import Path
+import matplotlib
+matplotlib.use("TkAgg")  # Must be set before importing pyplot
 
-from intersection import Intersection
+
+import math
+import matplotlib.pyplot as plt
+
+from matplotlib.animation import FuncAnimation
+from matplotlib.patches import Circle
 
 
 class NetworkVisualiser:
-    def _layout_nodes(self, nodes: list[Intersection], size: int) -> dict[int, tuple[float, float]]:
-        adjacency = {node.id: [] for node in nodes}
-        for node in nodes:
-            for route in node.routes:
-                angle = math.radians(route.direction)
-                dx = route.length * math.sin(angle)
-                dy = -route.length * math.cos(angle)
-                dx = 0 if math.isclose(dx, 0, abs_tol=1e-12) else dx
-                dy = 0 if math.isclose(dy, 0, abs_tol=1e-12) else dy
-                adjacency[route.origin_id].append((route.destination_id, dx, dy))
-                adjacency[route.destination_id].append((route.origin_id, -dx, -dy))
 
-        world_positions = {}
-        positions = {}
-        component_offset = 0
-        for node in nodes:
-            if node.id in world_positions:
-                continue
-            world_positions[node.id] = (0, 0)
-            component = []
-            pending = deque([node.id])
-            while pending:
-                node_id = pending.popleft()
-                component.append(node_id)
-                x, y = world_positions[node_id]
-                for neighbor_id, dx, dy in adjacency[node_id]:
-                    if neighbor_id not in world_positions:
-                        world_positions[neighbor_id] = (x + dx, y + dy)
-                        pending.append(neighbor_id)
+    def __init__(self):
+        self.fig, self.ax = plt.subplots(figsize=(12, 9))
 
-            min_x = min(world_positions[node_id][0] for node_id in component)
-            max_x = max(world_positions[node_id][0] for node_id in component)
-            min_y = min(world_positions[node_id][1] for node_id in component)
-            max_y = max(world_positions[node_id][1] for node_id in component)
-            positions.update({
-                node_id: (component_offset + world_positions[node_id][0] - min_x,
-                          world_positions[node_id][1] - min_y)
-                for node_id in component
-            })
-            component_offset += max_x - min_x + 40
+        self.node_positions = {}
 
-        if not positions:
-            return positions
+        # Visual settings
+        self.lane_offset = 0.35
+        self.node_radius = 0.7
+        self.intersection_radius = 0.9
 
-        min_x = min(x for x, _ in positions.values())
-        max_x = max(x for x, _ in positions.values())
-        min_y = min(y for _, y in positions.values())
-        max_y = max(y for _, y in positions.values())
-        span = max(max_x - min_x, max_y - min_y, 1)
-        scale = (size - 100) / span
-        offset_x = (size - (max_x - min_x) * scale) / 2 - min_x * scale
-        offset_y = (size - (max_y - min_y) * scale) / 2 - min_y * scale
-        return {
-            node_id: (x * scale + offset_x, y * scale + offset_y)
-            for node_id, (x, y) in positions.items()
-        }
+        self.animation = None
 
-    def visualise(self, nodes: list[Intersection]) -> None:
-        size = 600
-        positions = self._layout_nodes(nodes, size)
+        self.vehicle_spacing = 0.25  # Visual separation between vehicles
+        self.vehicle_size = 65       # Marker size
 
-        def render_route(route):
-            x1, y1 = positions[route.origin_id]
-            x2, y2 = positions[route.destination_id]
-            dx, dy = x2 - x1, y2 - y1
-            distance = math.hypot(dx, dy)
-            if distance == 0:
-                return (
-                    '<g>'
-                    f'<path d="M{x1 + 14} {y1 - 14} C{x1 + 72} {y1 - 58}, '
-                    f'{x1 + 72} {y1 + 58}, {x1 + 14} {y1 + 14}" '
-                    'fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>'
-                    f'<text x="{x1 + 72}" y="{y1 + 5}" text-anchor="middle" '
-                    f'font-family="sans-serif">{route.id}</text></g>'
-                )
-            ux, uy = dx / distance, dy / distance
-            left_x, left_y = uy, -ux
-            offset = 8
-            inset = min(22, distance / 3)
-            label_x = (x1 + x2) / 2 + left_x * (offset + 12)
-            label_y = (y1 + y2) / 2 + left_y * (offset + 12)
-            return (
-                '<g>'
-                f'<line x1="{x1 + ux * inset + left_x * offset}" '
-                f'y1="{y1 + uy * inset + left_y * offset}" '
-                f'x2="{x2 - ux * inset + left_x * offset}" '
-                f'y2="{y2 - uy * inset + left_y * offset}" '
-                'stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>'
-                f'<text x="{label_x}" y="{label_y}" text-anchor="middle" '
-                f'font-family="sans-serif">{route.id}</text></g>'
+    # --------------------------------------------------
+    # NETWORK LAYOUT
+    # --------------------------------------------------
+
+    def calculate_node_positions(self, nodes):
+        """
+        Automatically arrange intersections in a circle.
+        """
+
+        count = len(nodes)
+
+        if count == 0:
+            return
+
+        radius = max(5, count * 2.5)
+
+        for i, node in enumerate(nodes):
+
+            angle = (2 * math.pi * i / count) - math.pi / 2
+
+            self.node_positions[node.id] = (
+                radius * math.cos(angle),
+                radius * math.sin(angle)
             )
 
-        routes = "\n".join(
-            render_route(route)
-            for node in nodes
-            for route in node.routes
-        )
-        intersections = "\n".join(
-            f'<circle cx="{x}" cy="{y}" r="20" fill="#38bdf8" stroke="#0f172a"/>'
-            f'<text x="{x}" y="{y + 5}" text-anchor="middle" font-family="sans-serif">{node.id}</text>'
-            for node in nodes
-            for x, y in [positions[node.id]]
-        )
-        svg = (
-            f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
-            f'viewBox="0 0 {size} {size}"><defs>'
-            '<marker id="arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" '
-            'orient="auto" markerUnits="userSpaceOnUse">'
-            '<path d="M0 0 L8 4 L0 8 Z" fill="#64748b"/></marker>'
-            f'</defs>{routes}{intersections}</svg>'
+    # --------------------------------------------------
+    # ROUTE GEOMETRY
+    # --------------------------------------------------
+
+    def get_route_coordinates(self, start_id, end_id):
+        """
+        Calculate the coordinates for a directed route.
+
+        Each route is offset to the left of its direction
+        of travel, allowing vehicles to drive on the left.
+        """
+
+        x1, y1 = self.node_positions[start_id]
+        x2, y2 = self.node_positions[end_id]
+
+        dx = x2 - x1
+        dy = y2 - y1
+
+        distance = math.hypot(dx, dy)
+
+        if distance == 0:
+            return (x1, y1), (x2, y2)
+
+        # Direction of travel
+        direction_x = dx / distance
+        direction_y = dy / distance
+
+        # Perpendicular vector pointing left
+        left_x = -direction_y
+        left_y = direction_x
+
+        # Offset into the left-hand lane
+        offset_x = left_x * self.lane_offset
+        offset_y = left_y * self.lane_offset
+
+        # Move route away from intersection centres
+        start = (
+            x1 + direction_x * self.node_radius + offset_x,
+            y1 + direction_y * self.node_radius + offset_y
         )
 
-        with tempfile.NamedTemporaryFile(mode="w", suffix=".svg", encoding="utf-8", delete=False) as file:
-            file.write(svg)
-        if not webbrowser.open_new_tab(Path(file.name).as_uri()):
-            raise RuntimeError(f"Could not open network visualisation: {file.name}")
+        end = (
+            x2 - direction_x * self.node_radius + offset_x,
+            y2 - direction_y * self.node_radius + offset_y
+        )
+
+        return start, end
+
+    def interpolate_position(self, start, end, progress):
+        """
+        Find a position along a route using progress from 0 to 1.
+        """
+
+        x = start[0] + (end[0] - start[0]) * progress
+        y = start[1] + (end[1] - start[1]) * progress
+
+        return x, y
+
+    # --------------------------------------------------
+    # DRAW ROUTES
+    # --------------------------------------------------
+
+    def draw_routes(self, nodes):
+        """
+        Draw all directed routes between intersections.
+        """
+
+        for node in nodes:
+
+            for route in node.routes:
+
+                start, end = self.get_route_coordinates(
+                    node.id,
+                    route.destination_id
+                )
+
+                # Draw road and direction arrow
+                self.ax.annotate(
+                    "",
+                    xy=end,
+                    xytext=start,
+                    arrowprops={
+                        "arrowstyle": "-|>",
+                        "color": "dimgray",
+                        "linewidth": 4,
+                        "mutation_scale": 14,
+                        "shrinkA": 0,
+                        "shrinkB": 0
+                    },
+                    zorder=1
+                )
+
+                # Route length
+                midpoint = self.interpolate_position(
+                    start, end, 0.5
+                )
+
+                self.ax.text(
+                    midpoint[0],
+                    midpoint[1] + 0.2,
+                    f"{route.length}m",
+                    fontsize=8,
+                    ha="center",
+                    color="black",
+                    zorder=2
+                )
+
+    # --------------------------------------------------
+    # DRAW TRAFFIC LIGHTS
+    # --------------------------------------------------
+
+    def draw_traffic_lights(self, nodes):
+        """
+        Draw traffic lights at the end of incoming routes.
+
+        The traffic light belongs to the destination
+        intersection and controls vehicles approaching it.
+        """
+
+        for node in nodes:
+
+            for route in node.routes:
+
+                destination = next(
+                    (n for n in nodes if n.id == route.destination_id),
+                    None
+                )
+
+                if destination is None:
+                    continue
+
+                traffic_light = destination.traffic_light
+
+                if traffic_light is None:
+                    continue
+
+                start, end = self.get_route_coordinates(
+                    node.id,
+                    destination.id
+                )
+
+                # Determine light state using the incoming node ID
+                if node.id in traffic_light.red_nodes:
+                    colour = "red"
+
+                elif node.id in traffic_light.green_nodes:
+                    colour = "green"
+
+                else:
+                    colour = "grey"
+
+                # Position light close to the destination intersection
+                light_position = self.interpolate_position(
+                    start, end, 0.97
+                )
+
+                self.ax.scatter(
+                    light_position[0],
+                    light_position[1],
+                    s=100,
+                    color=colour,
+                    edgecolors="black",
+                    linewidths=1,
+                    zorder=5
+                )
+
+    # --------------------------------------------------
+    # DRAW INTERSECTIONS
+    # --------------------------------------------------
+
+    def draw_nodes(self, nodes):
+
+        for node in nodes:
+
+            x, y = self.node_positions[node.id]
+
+            # Intersection background
+            circle = Circle(
+                (x, y),
+                radius=self.intersection_radius,
+                facecolor="lightblue",
+                edgecolor="black",
+                linewidth=2,
+                zorder=3
+            )
+
+            self.ax.add_patch(circle)
+
+            # Node ID
+            self.ax.text(
+                x,
+                y,
+                str(node.id),
+                ha="center",
+                va="center",
+                fontsize=12,
+                fontweight="bold",
+                zorder=4
+            )
+
+    # --------------------------------------------------
+    # DRAW VEHICLES
+    # --------------------------------------------------
+
+    def draw_vehicles(self, nodes):
+
+        for node in nodes:
+            for route in node.routes:
+
+                start, end = self.get_route_coordinates(
+                    node.id,
+                    route.destination_id
+                )
+
+                # Sort vehicles by their position along the route
+                sorted_vehicles = sorted(
+                    route.vehicles,
+                    key=lambda v: v.distance_along_route
+                )
+
+                for index, vehicle in enumerate(sorted_vehicles):
+
+                    progress = vehicle.distance_along_route / route.length
+                    progress = max(0, min(progress, 1))
+
+                    # Convert visual spacing into route progress
+                    spacing = self.vehicle_spacing / math.dist(start, end)
+
+                    # Alternate small visual offsets to avoid clumping
+                    progress -= index * spacing
+
+                    progress = max(0, min(progress, 1))
+
+                    x, y = self.interpolate_position(
+                        start, end, progress
+                    )
+
+                    self.ax.scatter(
+                        x,
+                        y,
+                        s=self.vehicle_size,
+                        color="orange",
+                        edgecolors="black",
+                        zorder=6
+                    )
+
+                    self.ax.text(
+                        x,
+                        y + 0.35,
+                        str(vehicle.id),
+                        fontsize=8,
+                        ha="center",
+                        zorder=7
+                    )
+    # --------------------------------------------------
+    # DRAW ENVIRONMENT
+    # --------------------------------------------------
+
+    def draw_environment(self, mas):
+
+        self.ax.clear()
+
+        nodes = mas.nodes
+
+        self.ax.set_title(
+            f"Traffic Simulation | Tick {mas.tick}",
+            fontsize=14
+        )
+
+        self.ax.set_aspect("equal")
+        self.ax.axis("off")
+
+        # Draw in order so foreground objects appear correctly
+        self.draw_routes(nodes)
+        self.draw_traffic_lights(nodes)
+        self.draw_nodes(nodes)
+        self.draw_vehicles(nodes)
+
+        # Keep visualisation centred around the network
+        positions = list(self.node_positions.values())
+
+        if positions:
+
+            xs = [p[0] for p in positions]
+            ys = [p[1] for p in positions]
+
+            padding = 3
+
+            self.ax.set_xlim(
+                min(xs) - padding,
+                max(xs) + padding
+            )
+
+            self.ax.set_ylim(
+                min(ys) - padding,
+                max(ys) + padding
+            )
+
+    # --------------------------------------------------
+    # ANIMATION
+    # --------------------------------------------------
+
+    def animate(self, mas, vehicles, interval=500):
+
+        self.calculate_node_positions(mas.nodes)
+
+        def initialise():
+            self.draw_environment(mas)
+
+        def update(frame):
+
+            # Advance simulation
+            mas.update(vehicles, log=False)
+
+            # Remove completed vehicles safely
+            vehicles[:] = [
+                vehicle for vehicle in vehicles
+                if not vehicle.has_reached_destination
+            ]
+
+            self.draw_environment(mas)
+
+        self.animation = FuncAnimation(
+            self.fig,
+            update,
+            init_func=initialise,
+            interval=interval,
+            cache_frame_data=False,
+            blit=False
+        )
+
+        plt.show()

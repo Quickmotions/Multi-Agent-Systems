@@ -1,3 +1,5 @@
+import random
+
 from intersection import Intersection
 from traffic_light import TrafficLight, RoundRobinTrafficLight
 from visualisation import NetworkVisualiser
@@ -36,12 +38,11 @@ class Enviroment:
         self.nodes[node_id].add_traffic_light(tl)
 
 
-    def visualise(self):
-        NetworkVisualiser().visualise(self.nodes)
+    def visualise(self, vehicles):
+        NetworkVisualiser().animate(self, vehicles)
 
-
-    def update(self, vehicles: list[Agent], log: bool):
-        if log: print(f"updating TICK {self.tick}:")
+    def update(self, vehicles: list[Agent], log: False):
+        if log: print(f"--- TICK {self.tick} ---")
 
         # update traffic lights
         for node in self.nodes:
@@ -50,9 +51,7 @@ class Enviroment:
 
         # update agents    
         for agent in vehicles:
-            if log: next_destination = agent.get_next_action()
-            if log: print(f"Agent {agent.id} @ pos {agent.position}- Next detination = {next_destination}")
-            agent.update_movement(self)
+            agent.update_movement(self, log)
 
                 
         self.tick += 1
@@ -61,32 +60,70 @@ if __name__ == "__main__":
     mas = Enviroment()
     
     mas.add_node()
-
     mas.add_node()
-    mas.add_node()
+    # mas.add_node()
+    # mas.add_node()
+    # mas.add_node()
 
-    mas.add_route(node_id=0, destination=1, length=100, direction=180)
-    mas.add_route(node_id=1, destination=0, length=100, direction=180+180)
-    mas.add_route(node_id=0, destination=2, length=140, direction=90)
-    mas.add_route(node_id=2, destination=0, length=140, direction=90+180)
+    mas.add_route(node_id=0, destination=1, length=400, direction=180)
+    mas.add_route(node_id=1, destination=0, length=400, direction=180+180)
+   
+    # mas.add_route(node_id=0, destination=2, length=200, direction=90)
+    # mas.add_route(node_id=2, destination=0, length=200, direction=90+180)
 
-    mas.add_route(node_id=1, destination=2, length=270, direction=45)
-    mas.add_route(node_id=2, destination=1, length=270, direction=45+180)
+    # mas.add_route(node_id=1, destination=2, length=400, direction=45)
+    # mas.add_route(node_id=2, destination=1, length=400, direction=45+180)
 
-    mas.add_traffic_light(node_id=0, green=[1], red=[2], delay=20)
+    # mas.add_route(node_id=3, destination=1, length=800, direction=45)
+    # mas.add_route(node_id=1, destination=3, length=800, direction=45+180)
 
-    mas.visualise()
+    # mas.add_route(node_id=3, destination=2, length=600, direction=45)
+    # mas.add_route(node_id=2, destination=3, length=600, direction=45+180)
+
+    # mas.add_route(node_id=4, destination=0, length=200, direction=45)
+    # mas.add_route(node_id=0, destination=4, length=200, direction=45+180)
+
+    # mas.add_route(node_id=4, destination=2, length=350, direction=45)
+    # mas.add_route(node_id=2, destination=4, length=350, direction=45+180)
+
+    # mas.add_traffic_light(node_id=0, green=[1], red=[2, 4], delay=20)
+
+    # mas.add_traffic_light(node_id=2, green=[1, 4], red=[3, 0], delay=25)
+
+    # mas.add_traffic_light(node_id=3, green=[2], red=[1], delay=20)
+
+
 
     vehicles: list[Agent] = []
 
-    car = Car(id=0, speed=40, velocity=3, size=2, starting_pos=1)
-    car.set_destination(2, mas)
-    # print(car.route)
+
+    car_amount = 50
+
+    # for x in range(car_amount):
+    #     destinations = [1]
+    #     starting_pos = random.choice(destinations)
+    #     car = Car(id=len(vehicles), speed=random.randrange(20,40,4), velocity=random.randint(3,5), size=random.randint(3,6), starting_pos=starting_pos)
+    #     destinations.remove(starting_pos)
+    #     dest = random.choice([0])
+    #     car.set_destination(dest, mas)
+    #     vehicles.append(car)
+
+    # visualiser = NetworkVisualiser()
+    # visualiser.animate(mas, vehicles, interval=500)
+
+    car = Car(id=0, speed=40, velocity=2, size=4, starting_pos=0)
+    car.set_destination(1, mas)
     vehicles.append(car)
+    car1 = Car(id=1, speed=40, velocity=5, size=4, starting_pos=0)
+    car1.set_destination(1, mas)
+    vehicles.append(car1)
+    car2 = Car(id=2, speed=40, velocity=8, size=4, starting_pos=0)
+    car2.set_destination(1, mas)
+    vehicles.append(car2)
 
     while True:
         mas.update(vehicles, log=True)
-        print(vehicles[0].info())
+        # print(vehicles[0].info())
         input("")
 
         for agent in vehicles:

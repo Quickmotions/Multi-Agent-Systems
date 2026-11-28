@@ -16,9 +16,10 @@ class Agent:
         self.padding: float = 2
         self.distance_along_route: int = 0
         self.has_reached_destination = False
+        self.has_entered_simulation = False
 
     def info(self) -> str:
-        return f"{self.id} - pos {self.position} @ {self.distance_along_route}m, travelling at {self.current_speed}m/t"
+        return f"Agent: {self.id} - Node: {self.position} @ {self.distance_along_route}m, travelling at {self.current_speed}m/t"
     
     def calculate_route(self, current_node_id, nodes):
         # Dijkstra's Algorithm pathfinding
@@ -60,7 +61,6 @@ class Agent:
     def set_destination(self, destination_id, mas):
         self.destination_node_id = destination_id
         self.calculate_route(self.position, mas.nodes)
-        mas.get_intersection(self.position).add_vehicle_to_route(self.route[0], self)
 
     def get_next_action(self) -> int:
         if len(self.route) < 1:
@@ -70,10 +70,8 @@ class Agent:
     def node_reached(self, origin_node, destination_node):
         self.distance_along_route = 0
         origin_node.remove_vehicle_from_route(self.route[0], self)
-        if len(self.route) > 1: 
+        if destination_node: 
             destination_node.add_vehicle_to_route(self.route[1], self)
-        else:
-            print(ValueError("no new destination route"))
         self.position = self.route[0]
         self.route.pop(0)
 
@@ -84,56 +82,92 @@ class Agent:
                 self.current_speed = self.max_speed
 
     def stop_speed(self):
-        self.current_speed -= self.break_power
-        if self.current_speed < 0:
-            self.current_speed = 0
+        self.current_speed = 0
 
-    def move_along_route(self, distance):
-        self.distance_along_route += distance
+    def move_along_route(self, next_vehicle_position):
 
-    def update_movement(self, mas):
+        if next_vehicle_position:
+            distance_to_next_vehicle = next_vehicle_position - self.distance_along_route
+            max_safe_speed = max(0, distance_to_next_vehicle - self.padding)
 
-        # 1. Check Destination
+        if not next_vehicle_position:
+            self.increase_speed()
+        elif self.current_speed > max_safe_speed:
+            self.current_speed = max_safe_speed
+        else:
+            self.increase_speed()
+            self.current_speed = min(self.current_speed, max_safe_speed)
+
+        self.distance_along_route += self.current_speed
+
+    def update_movement(self, mas, debug: bool):
+
+        if self.has_reached_destination:
+            return
+        
+        # 1. Check destination
         next_node = mas.get_intersection(id=self.get_next_action())
-        if next_node is None: # Reached destination
-            self.has_reached_destination = True
-            self.stop_speed()
-            return 0
 
-        # 2. Check Route
+        # 2. Find current route
+        current_node = mas.get_intersection(id=self.position)
         for route in mas.nodes[self.position].routes:
             if route.destination_id == next_node.id:
                 current_route = route
                 break
         else:
             raise ValueError(f"Vehicle {self.id} cannot find route on node {self.position} based on next route {next_node}")
-        
-        last_node = mas.get_intersection(id=self.position)
 
-        # 3. End of Current Route -> check for space and green light
-        if self.distance_along_route >= current_route.length:
-            # No space
-            if self.size + self.padding > current_route.space_left:
+        # 3. Spawn Vehicle
+        if not self.has_entered_simulation:
+            
+            if not current_node.can_enter_route(self.route[0], self):
                 self.stop_speed()
-                self.distance_along_route = route.length
-                print(f"Agent {self.id} has no space to join intersection")
-                return 
-            # Red Light
+                if debug: print(f"Agent {self.id} - No Space to spawn on route {self.route[0]}")
+                return
+
+            current_node.add_vehicle_to_route(self.route[0], self)
+            self.has_entered_simulation = True
+            if debug: print(f"Agent {self.id} - Spawned onto route {current_route.id}")
+            return
+
+        # 4. Check end of current route
+        if self.distance_along_route + self.padding >= current_route.length:
+
+
+            # Finished Route
+            if len(self.route) == 1:
+                self.has_reached_destination = True
+                self.has_entered_simulation = False
+                self.node_reached(current_node, None)
+                if debug: print(f"Agent {self.id} - Finished Route .")
+                return
+            
+            # Space on next route
+            if not next_node.can_enter_route(self.route[1], self):
+                self.stop_speed()
+                if debug: print(f"Agent {self.id} - Route {self.route[1]} is full, stopping and waiting.")
+                return
+            
+            # Traffic light
             traffic_light = next_node.traffic_light
-            if traffic_light and last_node.id in traffic_light.red_nodes:
+            
+            if traffic_light and current_node.id in traffic_light.red_nodes:
                 self.stop_speed()
-                self.distance_along_route = current_route.length
-                print(f"Agent {self.id} has reached a red light")
+                if debug: print(f"Agent {self.id} - Route {current_route.id} Reached a red light on node {next_node.id}")
                 return 
 
-            self.node_reached(last_node, next_node)
+            # Enter next node
+            if debug: print(f"Agent {self.id} - Entering node {next_node.id}, Exiting node {current_node.id}")
+            self.node_reached(current_node, next_node)
+            return
 
-        # 4. On Route -> check space ahead, accellerate
+        # 5. Move along current route
 
-        next_space_on_route = last_node.get_next_space_on_route(current_route.destination_id)
-        print(f"DEBUG: next space avliable on route @ {next_space_on_route}m")
-
-        self.increase_speed()
-        self.move_along_route(self.current_speed)
+        next_vehicle_position = current_node.get_next_obstruction_on_route(
+            current_route.destination_id,
+            self.id
+            )
+        self.move_along_route(next_vehicle_position)
+        if debug: print(f"Agent {self.id} - Moving on route {current_route.id} to position {self.distance_along_route}m at {self.current_speed}m/s. Next obstacle on route at {next_vehicle_position}m")
 
     
