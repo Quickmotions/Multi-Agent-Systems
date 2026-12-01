@@ -26,6 +26,12 @@ class NetworkVisualiser:
         self.vehicle_spacing = 0  # Visual separation between vehicles
         self.vehicle_size = 65       # Marker size
 
+
+        # logging
+        self.average_speeds = []
+        self.time_spent_waiting = 0
+        self.time_spent_moving = 0
+
     # --------------------------------------------------
     # NETWORK LAYOUT
     # --------------------------------------------------
@@ -354,25 +360,30 @@ class NetworkVisualiser:
     # --------------------------------------------------
 
     def animate(self, mas, vehicles, interval=500):
-
+        
         self.calculate_node_positions(mas.nodes)
 
         def initialise():
             self.draw_environment(mas)
 
         def update(frame):
-
             # Advance simulation
             mas.update(vehicles, log=False)
 
             # Remove completed vehicles safely
-            vehicles[:] = [
-                vehicle for vehicle in vehicles
-                if not vehicle.has_reached_destination
-            ]
+            for vehicle in vehicles:
+                if vehicle.has_reached_destination:
+                    self.time_spent_waiting += vehicle.time_spent_waiting
+                    self.time_spent_moving += vehicle.time_spent_moving
+                    self.average_speeds.append(sum(vehicle.average_speed) / len(vehicle.average_speed))
+                    vehicles.remove(vehicle)
+
 
             self.draw_environment(mas)
 
+            if len(vehicles) == 0:
+                print(f"Time Moving: {self.time_spent_moving}\nTime Stopped: {self.time_spent_waiting}\nAverage Speed: {sum(self.average_speeds) / len(self.average_speeds)}")
+                return
         self.animation = FuncAnimation(
             self.fig,
             update,
