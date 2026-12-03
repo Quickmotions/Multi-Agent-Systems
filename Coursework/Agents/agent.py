@@ -3,21 +3,22 @@ import heapq
 
 class Agent:
 
-    def __init__(self, id, speed, velocity, size, starting_pos):
+    def __init__(self, id, speed, velocity, padding, overtake_speed_min, size, starting_pos):
         self.id = id
         self.destination_node_id: int = 0
         self.route: list[int] = []
         self.position = starting_pos # last interacted Node
-        self.padding: float = size
+        self.padding: float = padding
         self.distance_along_route: int = 0
         self.has_reached_destination = False
+        self.SPEED_CONVERSION = 2.23694
         
         # movement
         self.has_entered_simulation = False
         self.max_speed: float = speed
         self.current_speed: float = 0
         self.future_speed: float = 0
-        self.overtake_speed_min: float = 20
+        self.overtake_speed_min: float = overtake_speed_min
         self.velocity: float = velocity
         self.size: int = size
         
@@ -102,47 +103,12 @@ class Agent:
         self.current_speed = 0
         self.future_speed = 0
 
-    def can_overtake(self) -> bool:
-        """Checks whether an overtake is possible and updates vehicle ordering."""
 
-        # Find vehicles beyond the obstruction
-        vehicles_ahead = [
-            v for v in self.current_route.vehicles
-            if v.distance_along_route > self.vehicle_ahead_distance_along_route
-            and v.id != self.id
-        ]
-
-        next_vehicle = min(
-            vehicles_ahead,
-            key=lambda v: v.distance_along_route,
-            default=None
-        )
-
-        # Calculate available space
-        if next_vehicle:
-            space_available = (
-                next_vehicle.distance_along_route
-                - next_vehicle.size
-                - (self.vehicle_ahead_distance_along_route)
-            )
-        else:
-            space_available = (
-                self.current_route.length - self.vehicle_ahead_distance_along_route
-            )
-
-        space_required = self.size + (2 * self.padding)
-
-        if space_available < space_required or self.current_speed < self.overtake_speed_min:
-            return False
-
-        print(f"Agent {self.id} overtook Agent {self.vehicle_ahead_id}")
-        return True
-            
             
     def move(self, debug: False):
 
         if not self.make_move: # agent decided not to move
-            self.average_speed.append(self.current_speed)
+            self.average_speed.append(self.current_speed*self.SPEED_CONVERSION)
             return
                     
         if debug and self.vehicle_ahead: print(f"Agent {self.id} - Moving on route {self.current_route.id} to position {self.distance_along_route}m at {self.current_speed}m/s. Next obstacle on route at {self.vehicle_ahead_distance_along_route-self.vehicle_ahead_size}m")
@@ -174,12 +140,19 @@ class Agent:
 
         if self.current_speed > max_safe_speed:
 
-            if self.vehicle_ahead and not self.can_overtake():
+            if not self.vehicle_ahead or not self.can_overtake(self.vehicle_ahead_future_speed):
                 self.current_speed = max_safe_speed
+
+        # An overtake must not carry the agent beyond the end of its route.
+        max_route_speed = max(
+            0,
+            self.current_route.length - self.distance_along_route - self.padding,
+        )
+        self.current_speed = min(self.current_speed, max_route_speed)
 
         # Apply movement
         self.distance_along_route += self.current_speed
-        self.average_speed.append(self.current_speed)
+        self.average_speed.append(self.current_speed*self.SPEED_CONVERSION)
 
 
         # Estimate next-tick speed from the space that will remain after this move.
@@ -190,6 +163,10 @@ class Agent:
             - self.distance_along_route
             - self.padding
             + obstruction_speed,
+        )
+        remaining_space = min(
+            remaining_space,
+            max(0, self.current_route.length - self.distance_along_route - self.padding),
         )
         self.future_speed = min(next_speed, remaining_space)
 
@@ -232,7 +209,7 @@ class Agent:
             traffic_light = next_node.traffic_light
             if traffic_light and current_node.id in traffic_light.red_nodes:
                 self.stop_speed()
-                if debug: print(f"Agent {self.id} - Route {current_route.id} Reached a red light on node {next_node.id}")
+                if debug: print(f"Agent {self.id} - Route {current_route.id} at position {self.distance_along_route} Reached a red light on node {next_node.id}")
                 return
             
             # 4.2 Finished Route
@@ -243,13 +220,24 @@ class Agent:
                 if debug: print(f"Agent {self.id} - Finished Route .")
                 return 
             
-            # 4.3 Space on next route
+            # 4.3 Only the front-most vehicle may enter the next node.
+            front_vehicle = max(
+                current_route.vehicles,
+                key=lambda vehicle: vehicle.distance_along_route,
+                default=None,
+            )
+            if front_vehicle is not self:
+                self.stop_speed()
+                if debug: print(f"Agent {self.id} - Waiting for vehicle ahead before entering node {next_node.id}")
+                return
+
+            # 4.4 Space on next route
             if not next_node.can_enter_route(self.route[1], self, tick):
                 self.stop_speed()
                 if debug: print(f"Agent {self.id} - Route {self.route[1]} is full, stopping and waiting.")
                 return
 
-            # 4.4 Enter next node
+            # 4.5 Enter next node
             if debug: print(f"Agent {self.id} - Entering node {next_node.id}, Exiting node {current_node.id}")
             self.node_reached(current_node, next_node, tick)
             return

@@ -1,11 +1,10 @@
 class Route:
-    def __init__(self, id, length, direction, dest, origin):
+    def __init__(self, id, length, dest, origin):
         self.id: int = id
         self.destination_id: int = dest
         self.origin_id: int = origin
         self.length: int = length
         self.vehicles = []
-        self.direction: int = direction
         self.space_left = length
         self.request_to_spawn: int = -1 # tick value
 
@@ -20,8 +19,9 @@ class Route:
 
     
 class Intersection:
-    def __init__(self, number):
+    def __init__(self, number, grid_position):
         self.id: int = number
+        self.position = grid_position
         self.routes: list[Route] = []
         self.traffic_light = None
 
@@ -30,8 +30,8 @@ class Intersection:
             if route.destination_id == destination:
                 return True
 
-    def add_route(self, route_id, direction, dest, length):
-        new_route = Route(route_id, length, direction, dest, origin=self.id)
+    def add_route(self, route_id, dest, length):
+        new_route = Route(route_id, length, dest, origin=self.id)
         self.routes.append(new_route)
 
     def add_traffic_light(self, traffic_light):
