@@ -8,7 +8,7 @@ class Car(Agent):
     def can_overtake(self, ahead_speed) -> bool:
         """Checks whether car can overtake."""
 
-           # Find next vehicle beyond the obstruction
+           # find next vehicle beyond overtakee
         vehicles_ahead = [
             v for v in self.current_route.vehicles
             if v.distance_along_route > self.vehicle_ahead_distance_along_route
@@ -21,7 +21,7 @@ class Car(Agent):
             default=None
         )
 
-        # Calculate available space
+        # calculate available space
         if next_vehicle:
             space_available = (
                 next_vehicle.distance_along_route

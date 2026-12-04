@@ -8,7 +8,7 @@ class Bike(Agent):
     def can_overtake(self, ahead_speed) -> bool:
         """Checks whether bike can overtake or filter past traffic."""
 
-        # Find next vehicle beyond the obstruction
+        # find next vehicle beyond overtakee
         vehicles_ahead = [
             v for v in self.current_route.vehicles
             if v.distance_along_route > self.vehicle_ahead_distance_along_route
@@ -21,7 +21,7 @@ class Bike(Agent):
             default=None
         )
     
-        # Calculate available space
+        # calculate available space
         if next_vehicle:
             space_available = (
                 next_vehicle.distance_along_route
@@ -33,13 +33,13 @@ class Bike(Agent):
                 self.current_route.length - self.vehicle_ahead_distance_along_route
             )
 
-        # Conventional overtaking
+        # Conventional car style overtaking
         can_overtake = (
             space_available >= self.size + (2 * self.padding)
         )
 
 
-        # Filtering through slow traffic
+        # filtering through slow traffic
         filter_speed_threshold = 5  # m/s
 
         can_filter = (

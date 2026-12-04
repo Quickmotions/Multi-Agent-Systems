@@ -41,6 +41,7 @@ class NetworkVisualiser:
         self.car_time_spent_moving = 0
 
     def record_vehicle_statistics(self, vehicle):
+        """Collect statistical data from agent before deletion"""
         self.time_spent_waiting += vehicle.time_spent_waiting
         self.time_spent_moving += vehicle.time_spent_moving
 
@@ -63,8 +64,8 @@ class NetworkVisualiser:
             if average_speeds is not None:
                 average_speeds.append(average_speed)
 
-    # get intersection set drawing coordinates
     def calculate_node_positions(self, nodes):
+        """get intersection node coordinates for drawing"""
         self.node_positions.clear()
         for node in nodes:
             x, y = node.position
@@ -73,7 +74,7 @@ class NetworkVisualiser:
                 y * self.grid_scale,
             )
 
-    # Calculate route coordinates offset the left-hand lane
+    # calculate route coordinates and offset the left lane
     def get_route_coordinates(self, start_id, end_id):
         x1, y1 = self.node_positions[start_id]
         x2, y2 = self.node_positions[end_id]
@@ -118,6 +119,7 @@ class NetworkVisualiser:
                     node.id, route.destination_id
                 )
 
+                # adding direction arrows
                 self.ax.annotate(
                     "",
                     xy=end,
@@ -161,7 +163,7 @@ class NetworkVisualiser:
                 elif node.id in light.green_nodes:
                     colour = "green"
                 else:
-                    colour = "grey"
+                    colour = "grey" # incorrectly set traffic light colour
 
                 start, end = self.get_route_coordinates(
                     node.id, destination.id
@@ -267,10 +269,10 @@ class NetworkVisualiser:
         def initialise():
             self.draw_environment(mas)
 
-        def update(frame):
+        def update(frame): # frame is passed by FuncAnimation, but unused
             mas.update(vehicles, log=False)
 
-            # Collect stats and remove vehicles that have finished
+            # collect stats and remove vehicles that have finished
             for vehicle in vehicles[:]:
                 if vehicle.has_reached_destination:
                     self.record_vehicle_statistics(vehicle)

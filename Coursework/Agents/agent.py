@@ -11,7 +11,7 @@ class Agent:
         self.padding: float = padding
         self.distance_along_route: int = 0
         self.has_reached_destination = False
-        self.SPEED_CONVERSION = 2.23694
+        self.SPEED_CONVERSION = 2.23694 # converts m/s to mph
         
         # movement
         self.has_entered_simulation = False
@@ -108,14 +108,14 @@ class Agent:
     def move(self, debug: False):
 
         if not self.make_move: # agent decided not to move
-            self.average_speed.append(self.current_speed*self.SPEED_CONVERSION)
+            self.average_speed.append(self.current_speed*self.SPEED_CONVERSION) # log mph
             return
                     
         if debug and self.vehicle_ahead: print(f"Agent {self.id} - Moving on route {self.current_route.id} to position {self.distance_along_route}m at {self.current_speed}m/s. Next obstacle on route at {self.vehicle_ahead_distance_along_route-self.vehicle_ahead_size}m")
         if debug and not self.vehicle_ahead: print(f"Agent {self.id} - Moving on route {self.current_route.id} to position {self.distance_along_route}m at {self.current_speed}m/s. No obstacle, intersection at {self.current_route.length}m")
     
 
-        # Determine the next obstruction
+        # calcuate the next obstruction ahead 
         if self.vehicle_ahead:
             next_obstruction_position = (
                 self.vehicle_ahead_distance_along_route - self.vehicle_ahead_size
@@ -125,7 +125,7 @@ class Agent:
             next_obstruction_position = self.current_route.length
             obstruction_speed = 0
 
-        # Calculate available movement
+        # calculate available movement
         distance_to_obstruction = (
             next_obstruction_position - self.distance_along_route
         )
@@ -135,15 +135,14 @@ class Agent:
             distance_to_obstruction - self.padding + obstruction_speed
         )
 
-        # Attempt to overtake if normal acceleration would exceed safe speed
         self.increase_speed()
 
-        if self.current_speed > max_safe_speed:
-
+        # determines if agent can overtake based on current speed and safe speed
+        if self.current_speed > max_safe_speed: 
             if not self.vehicle_ahead or not self.can_overtake(self.vehicle_ahead_future_speed):
                 self.current_speed = max_safe_speed
 
-        # An overtake must not carry the agent beyond the end of its route.
+        # An overtake cannot go off edge of its current route
         max_route_speed = max(
             0,
             self.current_route.length - self.distance_along_route - self.padding,
@@ -152,10 +151,10 @@ class Agent:
 
         # Apply movement
         self.distance_along_route += self.current_speed
-        self.average_speed.append(self.current_speed*self.SPEED_CONVERSION)
+        self.average_speed.append(self.current_speed*self.SPEED_CONVERSION) # log mph
 
 
-        # Estimate next-tick speed from the space that will remain after this move.
+        # estimate next-tick speed from the space that will remain after this move.
         next_speed = min(self.max_speed, self.current_speed + self.velocity)
         remaining_space = max(
             0,

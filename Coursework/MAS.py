@@ -130,12 +130,12 @@ if __name__ == "__main__":
     mas.add_traffic_light(node_id=11, green=[9, 12], red=[8, 13], delay=30)
 
     vehicles: list[Agent] = []
-    car_amount = 340
+    car_amount = 50
 
     for x in range(car_amount):
         destinations = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
         starting_pos = random.choice(destinations)
-        if random.randint(0, 100) <= 20:
+        if random.randint(0, 100) <= 50:
                 v = Car(id=len(vehicles), speed=random.randint(120, 140)/10, velocity=random.randint(20, 40)/10, padding=4, overtake_speed_min=4, size=random.randint(3,6), starting_pos=starting_pos)
         else:
                 v = Bike(id=len(vehicles), speed=random.randint(45, 67)/10, velocity=random.randint(5, 15)/10, padding=0, overtake_speed_min=4, size=2, starting_pos=starting_pos)
